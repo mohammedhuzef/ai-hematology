@@ -43,7 +43,8 @@ def detect_and_count_cells(image: np.ndarray) -> Tuple[np.ndarray, Dict[str, int
     
     wbc_boxes = []
     wbc_count = 0
-    min_wbc_area = max(50, (w * h) // 4000)
+    min_wbc_area = max(400, (w * h) // 600)
+    min_platelet_area = max(12, (w * h) // 25000)
     
     for cnt in wbc_contours:
         area = cv2.contourArea(cnt)
@@ -63,12 +64,19 @@ def detect_and_count_cells(image: np.ndarray) -> Tuple[np.ndarray, Dict[str, int
             cv2.putText(annotated, f"WBC 0.92", (x1, max(15, y1 - 5)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 120, 0), 1, cv2.LINE_AA)
 
-    # 2. Detect Platelets (Small purple fragments, area between 10 and min_wbc_area)
+    # 2. Detect Platelets (Small purple fragments, area between min_platelet_area and min_wbc_area)
+    platelet_boxes = []
     platelet_count = 0
     for cnt in wbc_contours:
         area = cv2.contourArea(cnt)
-        if 10 < area <= min_wbc_area:
+        if min_platelet_area < area <= min_wbc_area:
             x, y, bw, bh = cv2.boundingRect(cnt)
+            pad = 2
+            px1 = max(0, x - pad)
+            py1 = max(0, y - pad)
+            px2 = min(w, x + bw + pad)
+            py2 = min(h, y + bh + pad)
+            platelet_boxes.append((px1, py1, px2, py2))
             platelet_count += 1
             # Draw Platelet box in Amber/Yellow
             cv2.rectangle(annotated, (x, y), (x + bw, y + bh), (0, 215, 255), 2)
@@ -76,11 +84,6 @@ def detect_and_count_cells(image: np.ndarray) -> Tuple[np.ndarray, Dict[str, int
                         cv2.FONT_HERSHEY_SIMPLEX, 0.35, (0, 215, 255), 1, cv2.LINE_AA)
 
     # 3. Detect RBCs (Pinkish/red circular cells)
-    # Mask out WBC regions so they aren't double counted
-    rbc_search_gray = gray.copy()
-    for (x1, y1, x2, y2) in wbc_boxes:
-        rbc_search_gray[y1:y2, x1:x2] = 255
-        
     # Red/Pink color detection in HSV (two hue ranges: 0-15 and 165-180)
     lower_red1 = np.array([0, 30, 50])
     upper_red1 = np.array([15, 255, 255])
@@ -97,8 +100,8 @@ def detect_and_count_cells(image: np.ndarray) -> Tuple[np.ndarray, Dict[str, int
                                    cv2.THRESH_BINARY_INV, 21, 4)
     
     combined_rbc_mask = cv2.bitwise_or(rbc_mask, thresh)
-    # Exclude WBC regions
-    for (x1, y1, x2, y2) in wbc_boxes:
+    # Exclude WBC and Platelet regions so they aren't double-counted as RBCs
+    for (x1, y1, x2, y2) in wbc_boxes + platelet_boxes:
         combined_rbc_mask[y1:y2, x1:x2] = 0
 
     rbc_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
