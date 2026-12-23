@@ -189,7 +189,25 @@ if st.session_state["active_page"] == "New Scan":
         )
 
     # 2. Manual Lab Inputs (Organized by categories)
-    st.subheader("🧪 Manual Lab Test Entry")
+    lab_hdr, lab_btn1, lab_btn2 = st.columns([3, 1, 1])
+    lab_hdr.subheader("🧪 Manual Lab Test Entry")
+    if lab_btn1.button("📝 Fill Sample Values", use_container_width=True):
+        st.session_state.update({
+            "form_patient_name": "Alex Mercer",
+            "form_blood_group": "O+",
+            "form_pt": "12.4s", "form_bt": "3.2m", "form_ct": "6.5m", "form_esr": "14 mm/hr",
+            "form_hiv": "Non-Reactive", "form_hbsag": "Non-Reactive",
+            "form_rbs": "108 mg/dL", "form_crp": "4.2 mg/L",
+            "form_ferritin": "120 ng/mL", "form_hba1c": "5.4%"
+        })
+        st.rerun()
+    if lab_btn2.button("🧹 Clear Form", use_container_width=True):
+        for k in ["form_patient_name", "form_pt", "form_bt", "form_ct", "form_esr", "form_rbs", "form_crp", "form_ferritin", "form_hba1c"]:
+            st.session_state[k] = ""
+        st.session_state["form_blood_group"] = "Unknown"
+        st.session_state["form_hiv"] = "Not Tested"
+        st.session_state["form_hbsag"] = "Not Tested"
+        st.rerun()
     
     col_a, col_b = st.columns(2)
     
