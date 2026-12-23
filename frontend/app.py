@@ -271,7 +271,7 @@ if st.session_state["active_page"] == "New Scan":
                     st.session_state["form_ferritin"] = ferritin
                     st.session_state["form_hba1c"] = hba1c
 
-                    response = requests.post(f"{API_URL}/analyze", files=files, data=data)
+                    response = requests.post(f"{API_URL}/analyze", files=files, data=data, timeout=60)
                     
                     if response.status_code == 200:
                         report_data = response.json()
@@ -379,7 +379,7 @@ elif st.session_state["active_page"] == "Scan History":
     
     with st.spinner("Fetching historical reports..."):
         try:
-            response = requests.get(f"{API_URL}/reports")
+            response = requests.get(f"{API_URL}/reports", timeout=10)
             if response.status_code == 200:
                 reports = response.json()
                 if not reports:
