@@ -534,9 +534,9 @@ def render_voice_assistant_page(api_url: str):
             "✨ Load Demo Blood Report"
         ]
 
-    chip_cols = st.columns(len(prompt_chips))
+    chip_cols = st.columns(3)
     for i, chip_text in enumerate(prompt_chips):
-        if chip_cols[i].button(chip_text, key=f"chip_{i}", use_container_width=True):
+        if chip_cols[i % 3].button(chip_text, key=f"chip_{i}", use_container_width=True):
             if chip_text == "✨ Load Demo Blood Report":
                 st.session_state["current_report"] = get_demo_report()
                 st.rerun()

@@ -28,13 +28,53 @@ st.set_page_config(
 # Custom Styling for modern medical dashboard
 st.markdown("""
 <style>
+    /* Hero Banner */
+    .hero-banner {
+        background: linear-gradient(135deg, #1e3a8a 0%, #7f1d1d 100%);
+        color: #ffffff;
+        padding: 20px 26px;
+        border-radius: 14px;
+        margin-bottom: 18px;
+        box-shadow: 0 6px 20px rgba(30, 58, 138, 0.18);
+    }
+    .hero-banner h1 {
+        margin: 0;
+        font-size: 1.85rem;
+        font-weight: 700;
+        color: #ffffff;
+        letter-spacing: -0.02em;
+    }
+    .hero-banner p {
+        margin: 6px 0 12px 0;
+        color: rgba(255, 255, 255, 0.88);
+        font-size: 0.96rem;
+    }
+    .hero-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .hero-badge {
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        padding: 4px 11px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #ffffff;
+    }
     /* Metric Card Styling */
     div[data-testid="stMetric"] {
-        background: linear-gradient(135deg, rgba(220, 38, 38, 0.05), rgba(30, 58, 138, 0.05));
-        border: 1px solid rgba(220, 38, 38, 0.2);
-        padding: 12px 16px;
-        border-radius: 10px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+        background: linear-gradient(135deg, rgba(220, 38, 38, 0.05), rgba(30, 58, 138, 0.06));
+        border: 1px solid rgba(30, 58, 138, 0.18);
+        padding: 14px 18px;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    div[data-testid="stMetric"]:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 14px rgba(30, 58, 138, 0.1);
     }
     div[data-testid="stMetricLabel"] {
         font-weight: 600;
@@ -43,24 +83,30 @@ st.markdown("""
     div[data-testid="stMetricValue"] {
         color: #1e3a8a;
     }
-    /* Buttons */
+    /* Primary Buttons */
     button[kind="primary"] {
         background: linear-gradient(135deg, #e63946, #c1121f) !important;
         border: none !important;
         font-weight: 600 !important;
+        border-radius: 8px !important;
     }
-    /* Header subtle accent */
-    .app-header {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 4px;
+    button[kind="primary"]:hover {
+        filter: brightness(1.05);
     }
 </style>
 """, unsafe_allow_html=True)
 
-st.title("🩸 AI Hematology Analyzer & Voice Assistant")
-st.markdown("Automated Complete Blood Count (CBC) with YOLOv11 and Interactive Clinical Voice Bot.")
+st.markdown("""
+<div class="hero-banner">
+    <h1>🩸 AI Hematology Analyzer &amp; Voice Assistant</h1>
+    <p>Automated Complete Blood Count (CBC) microscopy analysis, clinical lab profiling, and interactive voice diagnostics.</p>
+    <div class="hero-badges">
+        <span class="hero-badge">🔬 YOLOv11 + CV Cell Detection</span>
+        <span class="hero-badge">🧪 Full Lab Panel</span>
+        <span class="hero-badge">🎙️ Voice &amp; Gemini Ready</span>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
 # Navigation Pages
 PAGES = ["New Scan", "Voice Assistant", "Scan History"]
@@ -88,9 +134,22 @@ selected_nav = st.sidebar.radio(
 if selected_nav != st.session_state["active_page"]:
     st.session_state["active_page"] = selected_nav
 
-# Sidebar Report Status Badge
+# Sidebar Report Status Badge & Backend Health
 current_report = st.session_state.get("current_report")
 with st.sidebar:
+    st.divider()
+    st.markdown("### 🔌 Backend Status")
+    try:
+        health_resp = requests.get(f"{API_URL}/health", timeout=1.5)
+        if health_resp.status_code == 200:
+            h_data = health_resp.json()
+            storage_mode = h_data.get("storage", "Connected")
+            st.success(f"Online · {storage_mode}")
+        else:
+            st.warning(f"API returned {health_resp.status_code}")
+    except Exception:
+        st.error("Backend Offline (port 8001)")
+
     st.divider()
     st.markdown("### 📋 Active Report Context")
     if current_report:
@@ -150,12 +209,19 @@ if st.session_state["active_page"] == "New Scan":
     st.subheader("🔬 Microscopy (Automated CBC)")
     uploaded_file = st.file_uploader("Choose a blood slide image...", type=["jpg", "jpeg", "png"])
 
-    col1, col2 = st.columns(2)
     if uploaded_file is not None:
+        col1, col2 = st.columns(2)
         with col1:
-            st.image(uploaded_file, caption='Uploaded Image', use_container_width=True)
+            st.image(uploaded_file, caption='Uploaded Blood Slide Preview', use_container_width=True)
+        with col2:
+            with st.container(border=True):
+                st.markdown("#### Ready for Analysis")
+                st.markdown(f"- **File:** `{uploaded_file.name}` ({uploaded_file.size / 1024:.1f} KB)")
+                st.markdown(f"- **Patient:** `{patient_name or 'Unnamed Patient'}` (`{blood_group}`)")
+                st.markdown("- **Pipeline:** YOLOv11 / OpenCV Blood Cell Detector + Lab Reference Check")
+                run_clicked = st.button("🚀 Generate Comprehensive Report", type="primary", use_container_width=True)
 
-        if st.button("Generate Comprehensive Report", type="primary"):
+        if run_clicked:
             with st.spinner("Processing image and compiling report..."):
                 try:
                     # Construct Form Data
@@ -216,20 +282,29 @@ if st.session_state["active_page"] == "New Scan":
         # Manual Lab Results
         st.subheader("📋 Laboratory Findings")
         lab = report_to_show.get("lab_results", {})
-        
-        tab1, tab2 = st.tabs(["Coagulation/Hematology", "Screening/Biochemistry"])
-        with tab1:
-            st.write(pd.DataFrame({
-                "Test": ["PT", "BT", "CT", "ESR"],
-                "Result": [lab.get('pt'), lab.get('bt'), lab.get('ct'), lab.get('esr')]
-            }))
-        with tab2:
-            st.write(pd.DataFrame({
-                "Test": ["HIV 1&2", "HBsAG", "RBS", "CRP", "Ferritin", "HbA1C"],
-                "Result": [lab.get('hiv'), lab.get('hbsag'), lab.get('rbs'), lab.get('crp'), lab.get('ferritin'), lab.get('hba1c')]
-            }))
 
-        st.markdown(f"**Diagnostic Analysis Summary**: `{report_to_show.get('analysis', 'Normal')}`")
+        def _fmt_val(val):
+            return val if val and str(val).strip() else "Not Tested"
+
+        tab1, tab2 = st.tabs(["Coagulation / Hematology", "Screening / Biochemistry"])
+        with tab1:
+            st.dataframe(pd.DataFrame({
+                "Test": ["Prothrombin Time (PT)", "Bleeding Time (BT)", "Clotting Time (CT)", "ESR"],
+                "Result": [_fmt_val(lab.get('pt')), _fmt_val(lab.get('bt')), _fmt_val(lab.get('ct')), _fmt_val(lab.get('esr'))],
+                "Reference Range": ["11.0 - 13.5 s", "2 - 7 min", "5 - 10 min", "< 20 mm/hr"]
+            }), use_container_width=True, hide_index=True)
+        with tab2:
+            st.dataframe(pd.DataFrame({
+                "Test": ["HIV 1&2", "HBsAG", "Random Blood Sugar (RBS)", "CRP", "Serum Ferritin", "HbA1C"],
+                "Result": [_fmt_val(lab.get('hiv')), _fmt_val(lab.get('hbsag')), _fmt_val(lab.get('rbs')), _fmt_val(lab.get('crp')), _fmt_val(lab.get('ferritin')), _fmt_val(lab.get('hba1c'))],
+                "Reference Range": ["Non-Reactive", "Non-Reactive", "< 140 mg/dL", "< 10 mg/L", "20 - 250 ng/mL", "< 5.7%"]
+            }), use_container_width=True, hide_index=True)
+
+        analysis_summary = report_to_show.get('analysis', 'Normal')
+        if analysis_summary == "Normal":
+            st.success(f"**Diagnostic Analysis Summary:** {analysis_summary}")
+        else:
+            st.warning(f"**Diagnostic Analysis Summary:** {analysis_summary}")
         
         # Display Annotated Image if available
         if "annotated_image_base64" in report_to_show and report_to_show["annotated_image_base64"]:
@@ -271,38 +346,61 @@ elif st.session_state["active_page"] == "Scan History":
                         st.session_state["active_page"] = "Voice Assistant"
                         st.rerun()
                 else:
-                    # Flatten the data for display
-                    flattened = []
-                    for idx, r in enumerate(reports):
-                        lab = r.get('lab_results', {})
-                        ts = str(r.get('timestamp', ''))
-                        clean_date = ts[:19].replace('T', ' ') if ts else 'Unknown'
-                        flat = {
-                            "ID": str(r.get('_id', str(idx)))[:8],
-                            "Date": clean_date,
-                            "Patient": r.get('patient_name', 'Unknown'),
-                            "Blood Group": r.get('blood_group', 'Unknown'),
-                            "RBC": r.get('counts', {}).get('RBC', 0),
-                            "WBC": r.get('counts', {}).get('WBC', 0),
-                            "Platelets": r.get('counts', {}).get('Platelets', 0),
-                            "HIV": lab.get('hiv', '-'),
-                            "RBS": lab.get('rbs', '-'),
-                            "HbA1C": lab.get('hba1c', '-'),
-                            "Analysis": r.get('analysis', 'Normal')
-                        }
-                        flattened.append(flat)
-                        
-                    df = pd.DataFrame(flattened)
-                    st.dataframe(df, use_container_width=True)
+                    # Summary KPIs and Filters
+                    total_scans = len(reports)
+                    normal_scans = sum(1 for r in reports if r.get("analysis", "Normal") == "Normal")
+                    flagged_scans = total_scans - normal_scans
 
-                    st.subheader("Select a Historical Report for Voice Assistant Analysis")
-                    patient_options = [f"{r.get('patient_name', 'Unknown')} ({r.get('timestamp', 'Scan')[:10] if isinstance(r.get('timestamp'), str) else 'Scan'})" for r in reports]
-                    selected_idx = st.selectbox("Choose Report:", range(len(reports)), format_func=lambda i: patient_options[i])
+                    k1, k2, k3 = st.columns(3)
+                    k1.metric("Total Scans", total_scans)
+                    k2.metric("Normal Scans", normal_scans)
+                    k3.metric("Flagged / Abnormal", flagged_scans)
 
-                    if st.button("🎙️ Open Selected Report in Voice Assistant", type="primary"):
-                        st.session_state["current_report"] = reports[selected_idx]
-                        st.session_state["active_page"] = "Voice Assistant"
-                        st.rerun()
+                    f1, f2 = st.columns([2, 1])
+                    search_query = f1.text_input("🔍 Search by Patient Name or Analysis", placeholder="Type name or finding...")
+                    bg_filter = f2.selectbox("Filter Blood Group", ["All", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"])
+
+                    filtered_reports = [
+                        r for r in reports
+                        if (not search_query or search_query.lower() in str(r.get("patient_name", "")).lower() or search_query.lower() in str(r.get("analysis", "")).lower())
+                        and (bg_filter == "All" or r.get("blood_group", "Unknown") == bg_filter)
+                    ]
+
+                    if not filtered_reports:
+                        st.info("No reports match the current filter.")
+                    else:
+                        # Flatten the data for display
+                        flattened = []
+                        for idx, r in enumerate(filtered_reports):
+                            lab = r.get('lab_results', {})
+                            ts = str(r.get('timestamp', ''))
+                            clean_date = ts[:19].replace('T', ' ') if ts else 'Unknown'
+                            flat = {
+                                "ID": str(r.get('_id', str(idx)))[:8],
+                                "Date": clean_date,
+                                "Patient": r.get('patient_name', 'Unknown'),
+                                "Blood Group": r.get('blood_group', 'Unknown'),
+                                "RBC": r.get('counts', {}).get('RBC', 0),
+                                "WBC": r.get('counts', {}).get('WBC', 0),
+                                "Platelets": r.get('counts', {}).get('Platelets', 0),
+                                "HIV": lab.get('hiv') or '-',
+                                "RBS": lab.get('rbs') or '-',
+                                "HbA1C": lab.get('hba1c') or '-',
+                                "Analysis": r.get('analysis', 'Normal')
+                            }
+                            flattened.append(flat)
+
+                        df = pd.DataFrame(flattened)
+                        st.dataframe(df, use_container_width=True, hide_index=True)
+
+                        st.subheader("Select a Historical Report for Voice Assistant Analysis")
+                        patient_options = [f"{r.get('patient_name', 'Unknown')} ({r.get('timestamp', 'Scan')[:10] if isinstance(r.get('timestamp'), str) else 'Scan'})" for r in filtered_reports]
+                        selected_idx = st.selectbox("Choose Report:", range(len(filtered_reports)), format_func=lambda i: patient_options[i])
+
+                        if st.button("🎙️ Open Selected Report in Voice Assistant", type="primary"):
+                            st.session_state["current_report"] = filtered_reports[selected_idx]
+                            st.session_state["active_page"] = "Voice Assistant"
+                            st.rerun()
             else:
                  st.error("Could not fetch reports from the database.")
         except Exception as e:
