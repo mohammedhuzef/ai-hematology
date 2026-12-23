@@ -18,3 +18,9 @@ python-dotenv>=1.0.0
 requests>=2.31.0
 python-multipart>=0.0.9 # For FastAPI file uploads
 roboflow>=1.1.25 # To download the dataset
+
+# Voice & AI Assistant
+google-genai>=2.0.0
+gTTS>=2.5.0
+SpeechRecognition>=3.10.0
+
