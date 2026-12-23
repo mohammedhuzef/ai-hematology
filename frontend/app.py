@@ -1,6 +1,7 @@
 import streamlit as st
 import requests
 import base64
+import json
 from PIL import Image
 import io
 import pandas as pd
@@ -161,6 +162,9 @@ with st.sidebar:
         if st.button("🎙️ Talk to Bot About This", key="side_talk_btn", use_container_width=True):
             st.session_state["active_page"] = "Voice Assistant"
             st.rerun()
+        if st.button("🗑️ Clear Active Report", key="side_clear_btn", use_container_width=True):
+            st.session_state["current_report"] = None
+            st.rerun()
     else:
         st.info("No active report loaded.")
         if st.button("✨ Load Demo Report", key="side_demo_btn", use_container_width=True):
@@ -305,14 +309,35 @@ if st.session_state["active_page"] == "New Scan":
             st.success(f"**Diagnostic Analysis Summary:** {analysis_summary}")
         else:
             st.warning(f"**Diagnostic Analysis Summary:** {analysis_summary}")
+
+        # Clinical Reference Flags + Report Export
+        interpreted = interpret_report(report_to_show)
+        clinical_flags = interpreted.get("flags", [])
+        if clinical_flags:
+            with st.expander(f"⚠️ Clinical Reference Flags ({len(clinical_flags)} detected)", expanded=True):
+                for flag in clinical_flags:
+                    icon = "🚨" if flag.get("severity") == "High Alert" else "⚠️"
+                    st.markdown(f"{icon} **{flag.get('parameter')}** — `{flag.get('value')}` (*{flag.get('status')}*): {flag.get('meaning')}")
+
+        export_payload = {k: v for k, v in report_to_show.items() if k != "annotated_image_base64"}
+        safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in rep_name)
+        st.download_button(
+            label="📥 Download Report (JSON)",
+            data=json.dumps(export_payload, indent=2, default=str),
+            file_name=f"hematology_report_{safe_name}.json",
+            mime="application/json"
+        )
         
         # Display Annotated Image if available
         if "annotated_image_base64" in report_to_show and report_to_show["annotated_image_base64"]:
             try:
                 image_data = base64.b64decode(report_to_show["annotated_image_base64"])
                 image = Image.open(io.BytesIO(image_data))
-                st.image(image, caption="Annotated Image (YOLOv11 Detection)", use_container_width=True)
-            except Exception as img_err:
+                with st.container(border=True):
+                    st.subheader("🎯 Annotated Blood Slide Detection")
+                    st.caption("Legend: 🔴 RBC | 🔵 WBC | 🟡 Platelets")
+                    st.image(image, caption="Annotated Image (YOLOv11 / CV Detection)", use_container_width=True)
+            except Exception:
                 pass
         
         if "db_warning" in report_to_show:

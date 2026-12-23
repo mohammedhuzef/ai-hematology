@@ -431,6 +431,12 @@ def render_voice_assistant_page(api_url: str):
                 wbc = counts.get("WBC", 0)
                 plt = counts.get("Platelets", 0)
                 st.markdown(f"🔴 RBC: `{rbc}` | ⚪ WBC: `{wbc}` | 🟡 Plt: `{plt}`")
+                rep_info = interpret_report(current_report)
+                flag_count = len(rep_info.get("flags", []))
+                if flag_count > 0:
+                    st.caption(f"⚠️ {flag_count} clinical flag(s) detected")
+                else:
+                    st.caption("✅ All tested parameters within range")
             else:
                 if st.button("✨ Load Demo Blood Report", key="load_demo_btn", help="Loads a comprehensive test report with anemia and inflammation"):
                     st.session_state["current_report"] = get_demo_report()
@@ -439,7 +445,10 @@ def render_voice_assistant_page(api_url: str):
 
         with c3:
             if current_report:
-                if st.button("❌ Clear Report Context", key="clear_report_btn"):
+                if st.button("🔊 Speak Report Summary", key="speak_summary_btn", use_container_width=True):
+                    handle_user_query("Summarize my report", current_report)
+                    st.rerun()
+                if st.button("❌ Clear Report Context", key="clear_report_btn", use_container_width=True):
                     st.session_state["current_report"] = None
                     st.info("Report context cleared. Now chatting generally.")
                     st.rerun()
